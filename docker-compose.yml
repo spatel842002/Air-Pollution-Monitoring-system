@@ -1,0 +1,187 @@
+name: apms
+
+services:
+  # ---------------------------------------------------------------------
+  # Local infrastructure (all free/open-source, standing in for the AWS
+  # services processing-api/ingestion-service talk to in production --
+  # see docs/environment-variables.md and docs/deployment.md)
+  # ---------------------------------------------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2.0.22
+    ports: ["1883:1883"]
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/#' -C 1 -i healthcheck -W 3 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  localstack:
+    image: localstack/localstack:4.6.0
+    environment:
+      - SERVICES=sqs
+    ports: ["4566:4566"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  dynamodb-local:
+    image: amazon/dynamodb-local:3.3.1
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000 || exit 0"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports: ["9000:9000", "9001:9001"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8.8.2-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.159.0
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./infra/otel/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    ports: ["4317:4317", "4318:4318", "8889:8889"]
+
+  prometheus:
+    image: prom/prometheus:v3.14.0
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:13.0.7
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports: ["3001:3000"]
+    depends_on: [prometheus]
+
+  # ---------------------------------------------------------------------
+  # One-shot provisioning: SQS queue+DLQ, DynamoDB tables, MinIO bucket.
+  # ---------------------------------------------------------------------
+  bootstrap:
+    build:
+      context: .
+      dockerfile: scripts/Dockerfile.bootstrap
+    environment:
+      - SQS_ENDPOINT_URL=http://localstack:4566
+      - DYNAMODB_ENDPOINT_URL=http://dynamodb-local:8000
+      - S3_ENDPOINT_URL=http://minio:9000
+      - AWS_REGION=us-east-1
+      - TELEMETRY_QUEUE_NAME=${TELEMETRY_QUEUE_NAME:-telemetry}
+      - TELEMETRY_DLQ_NAME=${TELEMETRY_DLQ_NAME:-telemetry-dlq}
+      - DYNAMODB_TABLE_READINGS=${DYNAMODB_TABLE_READINGS:-device_readings}
+      - DYNAMODB_TABLE_ALERTS=${DYNAMODB_TABLE_ALERTS:-device_alerts}
+      - S3_HISTORICAL_BUCKET=${S3_HISTORICAL_BUCKET:-apms-historical-telemetry}
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+    depends_on:
+      localstack: { condition: service_healthy }
+      dynamodb-local: { condition: service_healthy }
+      minio: { condition: service_healthy }
+
+  # ---------------------------------------------------------------------
+  # Application services
+  # ---------------------------------------------------------------------
+  ingestion-service:
+    build:
+      context: .
+      dockerfile: ingestion-service/Dockerfile
+      target: runtime
+    environment:
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+      - SQS_ENDPOINT_URL=http://localstack:4566
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - TELEMETRY_QUEUE_URL=http://localstack:4566/000000000000/${TELEMETRY_QUEUE_NAME:-telemetry}
+    depends_on:
+      mosquitto: { condition: service_healthy }
+      bootstrap: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  processing-api:
+    build:
+      context: .
+      dockerfile: processing-api/Dockerfile
+      target: runtime
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - SQS_ENDPOINT_URL=http://localstack:4566
+      - TELEMETRY_QUEUE_URL=http://localstack:4566/000000000000/${TELEMETRY_QUEUE_NAME:-telemetry}
+      - DYNAMODB_ENDPOINT_URL=http://dynamodb-local:8000
+      - DYNAMODB_TABLE_READINGS=${DYNAMODB_TABLE_READINGS:-device_readings}
+      - DYNAMODB_TABLE_ALERTS=${DYNAMODB_TABLE_ALERTS:-device_alerts}
+      - S3_ENDPOINT_URL=http://minio:9000
+      - S3_FORCE_PATH_STYLE=true
+      - S3_HISTORICAL_BUCKET=${S3_HISTORICAL_BUCKET:-apms-historical-telemetry}
+      - S3_ACCESS_KEY_ID=${MINIO_ROOT_USER:-minioadmin}
+      - S3_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:-minioadmin}
+      - REDIS_URL=redis:6379
+      - ALERT_CO_PPM_WARNING=${ALERT_CO_PPM_WARNING:-9}
+      - ALERT_CO_PPM_CRITICAL=${ALERT_CO_PPM_CRITICAL:-35}
+      - ALERT_AIR_QUALITY_WARNING=${ALERT_AIR_QUALITY_WARNING:-200}
+      - ALERT_AIR_QUALITY_CRITICAL=${ALERT_AIR_QUALITY_CRITICAL:-400}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+    ports: ["8080:8080"]
+    depends_on:
+      mosquitto: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      bootstrap: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    ports: ["8081:80"]
+    depends_on: [processing-api]
+
+  device-agent-sim:
+    build:
+      context: .
+      dockerfile: device-agent/Dockerfile
+      target: runtime
+    environment:
+      - DEVICE_ID=${SIM_DEVICE_ID:-sim-001}
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+      - PUBLISH_INTERVAL_SECONDS=${SIM_PUBLISH_INTERVAL_SECONDS:-5}
+    command: ["--mode", "simulate"]
+    depends_on:
+      mosquitto: { condition: service_healthy }
+    restart: unless-stopped

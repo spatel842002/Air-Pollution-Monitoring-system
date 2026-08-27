@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spatel842002.github.io/air-pollution-monitoring-system/schemas/telemetry.schema.json",
+  "title": "DeviceTelemetry",
+  "description": "A single sensor reading published by a device (real hardware or simulator) to devices/{device_id}/telemetry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "device_id",
+    "timestamp",
+    "sequence",
+    "source",
+    "readings"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "device_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{3,64}$",
+      "description": "Stable device identifier. Never a serial number, MAC address, or location that could identify a real deployment site."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC ISO-8601 timestamp when the reading was taken on-device."
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonically increasing per-device counter, used for idempotent dedup downstream."
+    },
+    "source": {
+      "type": "string",
+      "enum": ["hardware", "simulator"],
+      "description": "Whether the reading came from the physical ADS1115/MQ-7/MQ-135 stack or the simulator."
+    },
+    "readings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["co_ppm", "air_quality_index_raw", "rs_ro_ratio_co", "rs_ro_ratio_air_quality"],
+      "properties": {
+        "co_ppm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Estimated carbon monoxide concentration in ppm derived from the MQ-7 Rs/R0 curve fit. Approximate; see docs/calibration.md."
+        },
+        "air_quality_index_raw": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Uncalibrated MQ-135 general air-quality proxy value. NOT a calibrated CO2 ppm reading -- see docs/calibration.md."
+        },
+        "rs_ro_ratio_co": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Sensor resistance ratio (Rs/R0) for the MQ-7 channel at the time of reading."
+        },
+        "rs_ro_ratio_air_quality": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Sensor resistance ratio (Rs/R0) for the MQ-135 channel at the time of reading."
+        },
+        "temperature_celsius": {
+          "type": ["number", "null"],
+          "description": "Optional ambient temperature if a temperature/humidity sensor is present."
+        },
+        "humidity_percent": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "device_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "firmware_version": { "type": "string" },
+        "capture_mode": { "type": "string", "enum": ["running", "warming_up"] }
+      }
+    }
+  }
+}

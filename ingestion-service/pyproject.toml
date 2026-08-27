@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ingestion-service"
+version = "0.1.0"
+description = "MQTT -> SQS-compatible queue bridge: validates device telemetry against the shared schema, dedups, and forwards it for durable buffered processing."
+requires-python = ">=3.11"
+dependencies = ["paho-mqtt==2.1.0", "jsonschema==4.26.0", "boto3==1.43.81"]
+
+[project.scripts]
+ingestion-service = "ingestion_service.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: requires a real LocalStack/broker, skipped unless RUN_INTEGRATION_TESTS=1"]

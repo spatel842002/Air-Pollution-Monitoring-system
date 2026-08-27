@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spatel842002.github.io/air-pollution-monitoring-system/schemas/command.schema.json",
+  "title": "DeviceCommand",
+  "description": "A command sent to a device on devices/{device_id}/commands. Published by an operator/API, consumed by the device-agent (hardware or simulator).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "command_id", "issued_at", "action"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "command_id": {
+      "type": "string",
+      "description": "Unique ID for this command, echoed back in the device's next telemetry device_metadata for audit/idempotency."
+    },
+    "issued_at": { "type": "string", "format": "date-time" },
+    "action": {
+      "type": "string",
+      "enum": ["start", "stop", "set_publish_interval"]
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "publish_interval_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "action": { "const": "set_publish_interval" } } },
+      "then": { "required": ["parameters"] }
+    }
+  ]
+}

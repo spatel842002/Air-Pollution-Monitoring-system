@@ -1,0 +1,168 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "ProcessingApi",
+    "version": "1.0"
+  },
+  "paths": {
+    "/api/devices": {
+      "get": {
+        "tags": [
+          "DeviceHandlers"
+        ],
+        "summary": "List every device that has ever reported telemetry, with its latest reading.",
+        "operationId": "ListDevices",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/{deviceId}/latest": {
+      "get": {
+        "tags": [
+          "DeviceHandlers"
+        ],
+        "summary": "The most recent telemetry reading for one device.",
+        "operationId": "GetLatestReading",
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/{deviceId}/history": {
+      "get": {
+        "tags": [
+          "DeviceHandlers"
+        ],
+        "summary": "Recent telemetry readings for one device, newest first.",
+        "operationId": "GetDeviceHistory",
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/{deviceId}/alerts": {
+      "get": {
+        "tags": [
+          "DeviceHandlers"
+        ],
+        "summary": "Recent alerts for one device, newest first.",
+        "operationId": "GetDeviceAlerts",
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/alerts": {
+      "get": {
+        "tags": [
+          "DeviceHandlers"
+        ],
+        "summary": "Recent alerts across every device, newest first.",
+        "operationId": "ListRecentAlerts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "ProcessingApi"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "ProcessingApi"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  },
+  "components": { },
+  "tags": [
+    {
+      "name": "DeviceHandlers"
+    },
+    {
+      "name": "ProcessingApi"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spatel842002.github.io/air-pollution-monitoring-system/schemas/alert.schema.json",
+  "title": "DeviceAlert",
+  "description": "An alert event published by processing-api to devices/{device_id}/alerts and to Redis pub/sub, when a threshold rule fires.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "alert_id", "device_id", "raised_at", "severity", "rule", "metric", "value", "threshold"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "alert_id": { "type": "string" },
+    "device_id": { "type": "string" },
+    "raised_at": { "type": "string", "format": "date-time" },
+    "severity": { "type": "string", "enum": ["warning", "critical"] },
+    "rule": { "type": "string", "description": "Name of the threshold rule that fired, e.g. co_ppm_high." },
+    "metric": { "type": "string", "enum": ["co_ppm", "air_quality_index_raw"] },
+    "value": { "type": "number" },
+    "threshold": { "type": "number" },
+    "resolved_at": { "type": ["string", "null"], "format": "date-time" }
+  }
+}

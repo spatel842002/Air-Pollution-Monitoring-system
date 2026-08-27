@@ -1,0 +1,8 @@
+# One-shot local-infra provisioning image, run by docker-compose's
+# `bootstrap` service. Build context is the repo root.
+FROM python:3.11-slim
+WORKDIR /app
+COPY scripts/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY scripts/bootstrap_local_infra.py ./
+ENTRYPOINT ["python", "bootstrap_local_infra.py"]

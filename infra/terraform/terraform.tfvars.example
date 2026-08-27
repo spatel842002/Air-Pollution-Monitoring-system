@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars and fill in once you have a real AWS account and
+# EKS cluster -- see docs/account-activation-checklist.md. No real values
+# are committed here. terraform validate/fmt do not require this file.
+
+aws_region   = "us-east-1"
+project_name = "apms"
+environment  = "production"
+
+# From `aws eks describe-cluster` / `terraform output` on your EKS cluster
+# stack, once it exists:
+# eks_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE"
+# eks_oidc_provider_url = "oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE"
