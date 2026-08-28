@@ -8,7 +8,7 @@ latest commit is supported. There are no maintained release branches.
 ## Reporting a vulnerability
 
 Please report security issues privately by emailing
-**satyam.patel8294@gmail.com** rather than opening a public issue. Include
+**spatel842002@gmail.com** rather than opening a public issue. Include
 enough detail to reproduce the issue. Response time is best-effort (this is
 a personal project, not a funded/staffed one).
 

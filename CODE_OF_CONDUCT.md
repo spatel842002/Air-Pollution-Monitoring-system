@@ -50,7 +50,7 @@ officially representing the project in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to **satyam.patel8294@gmail.com**. All complaints will be reviewed
+reported to **spatel842002@gmail.com**. All complaints will be reviewed
 and investigated promptly and fairly.
 
 ## Attribution

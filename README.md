@@ -143,4 +143,4 @@ MIT -- see [LICENSE](LICENSE). Third-party dependencies and their licenses:
 
 ## Contact
 
-satyam.patel8294@gmail.com
+spatel842002@gmail.com
